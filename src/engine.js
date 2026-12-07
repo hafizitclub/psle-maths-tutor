@@ -1,3 +1,4 @@
+import {markNumeric,numericPolicy,sameValue,parseRational} from './psle-numeric.js';
 // Jane's adaptive engine: topic states over the full Marble taxonomy, graph-based placement & inference,
 // Leitner spaced review, lesson packs -> procedural math -> kid MCQs -> kid self-check (never the raw assessmentPrompt).
 import {G,kindFor,parseNum,gcd} from './gen.js';import {solve,scaffold,isStuck,IDEA} from './stuck.js';
@@ -216,7 +217,7 @@ function proveEnd(S){S.current=S.proveHold||null;delete S.proveHold;}
 // one question, one try: right first try reuses the normal review pass (box +1, new due, points) and adds the bonus;
 // a miss is a memory-check miss (due ≤ now + 1 day, no demotion), like a pack review. A nudge (wrong form) is not a miss.
 function proveSubmit(S,g,answer,now){const it=S.current,t=g.byId[it.topicId];if(it.type==='input'&&isStuck(answer))return stuck(S,g,now,String(answer));
-  const ok=grade(it,answer,false);
+  const ok=grade(it,answer,false,t.subject);
   if(ok==='wrongForm'||ok==='notSimplest'||ok===true||ok==='creative'){const first=!it.tries&&(ok===true||ok==='creative'),x=submit0(S,g,answer,now);
     if(!x.r.done)return x;x.r.askChoice=false;if(first){S.points+=PROVE_BONUS;x.r.jane+=` 🎟️ PROVED IT! +${PROVE_BONUS} bonus points!`;}
     x.r.proveIt={passed:first,bonus:first?PROVE_BONUS:0,topic:t.sn||t.name};x.ev.push({event:'proveIt',topicId:it.topicId,topic:t.name,passed:first,bonus:first?PROVE_BONUS:0});proveEnd(S);return x;}
@@ -629,9 +630,26 @@ function formCheck(a,x,e,tol,form){if(!form)return null;if(!isNaN(x)&&Math.abs(x
   if(form==='percent'&&!/%/.test(a)&&!isNaN(x)&&Math.abs(x/100-e)<=tol)return 'wrongForm';return null;}
 const FORM_EX={percent:'like 50%',decimal:'like 0.5',fraction:'like 3/4',whole:'like 7'};
 const FORM_NAME={percent:'a percent',decimal:'a decimal',fraction:'a fraction',whole:'a whole number'};
-function nudgeText(it,isBonus){const f=formOf(it,isBonus),n=it.nudges||0,exp=isBonus?it.bonus.a:it.answer;
+function nudgeText(it,isBonus,subject){const f=formOf(it,isBonus),n=it.nudges||0,exp=isBonus?it.bonus.a:it.answer;
+  if(subject==='Mathematics'){
+    const rule=numericPolicy(isBonus?it.bonus.q:it.q,f,!isBonus&&it.needSimplest);
+    if(rule.form==='mixed')return 'Right value! Write it as a mixed number with a non-zero whole number and a proper fraction. ✍️';
+    if(rule.places!==undefined)return 'Right value! Write exactly '+rule.places+' decimal place'+(rule.places===1?'':'s')+'. ✍️';
+    if(rule.form==='fraction'&&!f)return 'Right value! Now write it as a fraction. ✍️';
+    if(!f)return 'Right value! Check the answer format: a mixed number needs a proper fractional part. ✍️';
+  }
   return n>=3?`Right value! Write it as ${FORM_NAME[f]}, like this: ${exp} ✍️`:`Right value! Now write it as ${FORM_NAME[f]} (${FORM_EX[f]}). ✍️`;}
-function grade(it,ans,isBonus){const a=String(ans??'').trim();if(isBonus){const g=parseNum(pctWord(a)),e=parseNum(it.bonus.a);if(Math.abs(g-e)<1e-6)return formCheck(a,g,e,1e-6,formOf(it,true))||true;return formCheck(a,g,e,1e-6,formOf(it,true))||false;}
+function grade(it,ans,isBonus,subject){const a=String(ans??'').trim();
+  // Exact grading is limited to Mathematics; legacy non-math items and number-line tolerances stay unchanged.
+  if(subject==='Mathematics'){
+    if(it.type==='fracbar'&&!isBonus)return sameValue(parseRational(a),parseRational(it.answer));
+    if(isBonus||(it.type==='input'&&!it.cmp&&(it.kind==='math'||it.numeric))){
+      const expected=isBonus?it.bonus.a:it.answer,q=isBonus?it.bonus.q:it.q;
+      const rule=numericPolicy(q,formOf(it,isBonus),!isBonus&&it.needSimplest);
+      if(!isBonus&&it.numeric&&it.tol!=null)rule.tolerance=it.tol;
+      return markNumeric(a,expected,rule,!isBonus&&!!it.numeric);
+    }
+  }if(isBonus){const g=parseNum(pctWord(a)),e=parseNum(it.bonus.a);if(Math.abs(g-e)<1e-6)return formCheck(a,g,e,1e-6,formOf(it,true))||true;return formCheck(a,g,e,1e-6,formOf(it,true))||false;}
   if(it.type==='self')return a;
   if(it.type==='order')return a.split('|').map(norm).join('|')===it.answer.split('|').map(norm).join('|');
   if(it.type==='match'){const m=Object.fromEntries(a.split('|').map(x=>x.split('=')).map(([l,r])=>[norm(l),norm(r||'')]));return it.pairs.every(([l,r])=>m[norm(l)]===norm(r));}
@@ -659,8 +677,8 @@ function submit0(S,g,answer,now){const it=S.current;if(!it)return{error:'no item
   if(it.type==='card'){if(it.packKey)S.packSeen[it.packKey]=1;S.points+=2;S.current=null;ev.push({event:'card',card:it.card,topicId:it.topicId,topic:t.name,title:it.q});
     return finish(S,{done:true,correct:true,card:true,jane:{why:'Now you know WHY it works! 🧠 +2',learn:'Nice! Now you try one. 🧠 +2',powerup:'Powered up! 🔋 Go get that boss! +2'}[it.card]||'Cool fact unlocked! 🤩 +2'},ev,true);}
   const rec=S.ts[it.topicId]??={st:'learning',how:'direct',c:0,w:0,lvl:it.lvl||3,streak:0};rec.c??=0;rec.w??=0;rec.streak??=0;
-  const ok=grade(it,answer,isBonus);const logE={topicId:it.topicId,topic:t.name,subject:t.subject,mode:it.mode,format:it.format,qtype:it.ptype||it.kind,pack:it.packKey?it.packKey.split(':')[0]:undefined,mini:it.mini||undefined,level:it.lvl,stage:it.stage,question:isBonus?it.bonus.q:it.q,expected:isBonus?it.bonus.a:(it.type==='self'?'(self-check)':it.answer),given:String(answer),correct:it.type==='self'?answer==='yes':ok===true||ok==='creative',creative:ok==='creative'||undefined,try:it.tries+1,elapsedSec:Math.round((now-it.issued)/1000),gate:it.gate?String(it.gate.k):undefined};
-  if(ok==='wrongForm'){it.nudges=(it.nudges||0)+1;const jane=nudgeText(it,isBonus);ev.push({event:'formNudge',formNudge:true,topicId:it.topicId,topic:t.name,subject:t.subject,question:logE.question,expected:logE.expected,given:logE.given,form:formOf(it,isBonus),pack:logE.pack});
+  const ok=grade(it,answer,isBonus,t.subject);const logE={topicId:it.topicId,topic:t.name,subject:t.subject,mode:it.mode,format:it.format,qtype:it.ptype||it.kind,pack:it.packKey?it.packKey.split(':')[0]:undefined,mini:it.mini||undefined,level:it.lvl,stage:it.stage,question:isBonus?it.bonus.q:it.q,expected:isBonus?it.bonus.a:(it.type==='self'?'(self-check)':it.answer),given:String(answer),correct:it.type==='self'?answer==='yes':ok===true||ok==='creative',creative:ok==='creative'||undefined,try:it.tries+1,elapsedSec:Math.round((now-it.issued)/1000),gate:it.gate?String(it.gate.k):undefined};
+  if(ok==='wrongForm'){it.nudges=(it.nudges||0)+1;const jane=nudgeText(it,isBonus,t.subject);ev.push({event:'formNudge',formNudge:true,topicId:it.topicId,topic:t.name,subject:t.subject,question:logE.question,expected:logE.expected,given:logE.given,form:formOf(it,isBonus),pack:logE.pack});
     return finish(S,{correct:false,retry:true,formNudge:true,jane},ev);}
   ev.push(logE);
   if(isBonus){if(ok){S.points+=15;S.stars++;r.jane='BONUS! You\'re a decimal wizard! 🧙‍♂️ +15 points and a ⭐';r.correct=true;}else{r.jane=`Good try! ${it.bonus.a} is the decimal. Tip: divide the top number by the bottom number.`;r.reveal=it.bonus.a;r.correct=false;}

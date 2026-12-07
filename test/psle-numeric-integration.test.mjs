@@ -1,0 +1,8 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {loadEngine} from './helpers.mjs';
+const {E,g}=await loadEngine();const t=g.topics.find(t=>t.subject==='Mathematics');const now=Date.parse('2026-02-02T18:00:00Z');
+function item(extra){const S=E.blank();S.firstDone=true;S.placement.done=true;S.ts[t.id]={st:'learning',how:'direct',c:1,w:0,lvl:3,streak:0};S.current={kind:'math',type:'input',q:'Find the value.',answer:'1/2',hint:'Think.',explain:'Because.',lvl:3,format:'quest',id:'x',topicId:t.id,mode:'learn',tries:0,stage:'main',issued:now,...extra};return S;}
+test('exact mixed answer earns ordinary correct result',()=>{const S=item({answer:'7/4'});assert.equal(E.submit(S,g,'1 3/4',now).r.correct,true);});
+test('nearby decimal is not exact',()=>{const S=item({});assert.equal(E.submit(S,g,'0.5000001',now).r.correct,false);});
+test('wrong mixed form nudges without a try',()=>{const S=item({answer:'7/4',q:'Express as a mixed number.'});const r=E.submit(S,g,'7/4',now);assert.equal(r.r.formNudge,true);assert.equal(S.current.tries,0);assert.equal(E.submit(S,g,'1 3/4',now).r.correct,true);});
+test('requested simplest form catches unsimplified mixed fraction',()=>{const S=item({q:'Express as a mixed number in simplest form.',answer:'7/4'});const r=E.submit(S,g,'1 6/8',now);assert.equal(r.r.retry,true);assert.match(r.r.jane,/simplify/i);assert.equal(E.submit(S,g,'1 3/4',now).r.correct,true);});
+test('explicit decimal places require trailing zero',()=>{const S=item({q:'Give your answer to 2 decimal places.',answer:'0.50'});assert.equal(E.submit(S,g,'0.5',now).r.formNudge,true);assert.equal(E.submit(S,g,'0.50',now).r.correct,true);});
