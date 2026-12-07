@@ -105,7 +105,7 @@ async function send(v){if(answerLock||!v||$('pcard').classList.contains('busy'))
  if(r.reveal){say(r.jane);$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML=`<p style="font-size:1.3rem">✅ Answer: <b>${mathText(String(r.reveal).replace(/\|/g,' → '))}</b></p><button onclick="next()">Next ➡</button>`;window._next=r.state;window._mini=r.miniDone?r:null;chips(r.state);return;}
  if(r.retry){const how=syncCard(r);say(r.jane);if(how==='same'){if(st.item.type==='input')focusAnswer(true);else if(INTER[st.item.type])setTimeout(()=>render(st),900);}return;}
  if(r.state)render(r.state);say(r.jane);}
-function ask(prev){$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML='<div class="choices">'+[['harder','🚀 Harder!'],['same','👍 Keep going'],['easier','🐢 Easier'],['different','🎨 New subject'],['fractions','🍕 Fractions']].map(([c,l])=>`<button onclick="choose('${c}')">${l}</button>`).join('')+'</div>';
+function ask(prev){$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML='<div class="choices">'+[['harder','🚀 Harder!'],['same','👍 Keep going'],['easier','🐢 Easier'],['different',st?.progress?.by&&Object.keys(st.progress.by).length===1&&st.progress.by.Mathematics?'🎨 New maths topic':'🎨 New subject'],['fractions','🍕 Fractions']].map(([c,l])=>`<button onclick="choose('${c}')">${l}</button>`).join('')+'</div>';
  say(prev+` Hey ${LN}, what would you like to do next?`);}
 async function choose(c){const r=await api('/api/choice',writeBody({choice:c}));say(r.jane);render(r.state);}
 async function skip(){const r=await postWrite('/api/skipbonus',writeBody());if(r.stale||r.mismatch){if(r.state)render(r.state);say(r.jane||(r.stale?'Hang on, that answer was a moment behind. Try it once more? 🔄':'This question already moved on! Here is the one on your screen. 🙌'));return;}render(r);say('No problem! Here\'s a new one. 😊');}
@@ -133,7 +133,7 @@ function ensureIslands(){let k=0;for(const t of TAX.topics){if(ISL[t.subject])co
 const COL={m:'#ffc400',v:'#ff6d00',r:'#00e676',l:'#2979ff',x:'#b0bec5'},SN={m:'Mastered ⭐',v:'Review due 🧠',r:'Ready to explore 🟢',l:'Learning 🔵',x:'Still to go 🔒'};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967296;};
 let layout=null,mapData=null,zoomed=null;
-async function loadMap(){if(!TAX)TAX=await (await fetch('/tax.json')).json();if(!layout){ensureIslands();layout=doLayout();TAX.idx=Object.fromEntries(TAX.topics.map((t,i)=>[t.id,i]));}
+async function loadMap(){if(!TAX)TAX=await (await fetch('/tax.json')).json();if(!layout){ensureIslands();if(TAX.scope==='mathematics'){Object.assign(ISL.Mathematics,{x:800,y:570,r:340});zoomed='Mathematics';}layout=doLayout();TAX.idx=Object.fromEntries(TAX.topics.map((t,i)=>[t.id,i]));}
  mapData=await api('/api/map');try{drawMap();}catch(e){console.error(e);$('world').innerHTML='<p class="small">Oops, the map hiccuped. Try again in a moment! 🧭</p>';}drawBars();}
 // Live map merge after a grind mini ends: patch codes/progress and redraw without requiring a tab click.
 function applyMap(m){if(!m||(!m.codes&&!m.progress))return;
@@ -212,7 +212,7 @@ function drawMap(){const{pos,doms,trails}=layout,codes=mapData.codes;const LK=st
  <rect x="-500" y="-500" width="2600" height="2100" fill="url(#sea)"/><rect class="ripple" x="-500" y="-500" width="2600" height="2100" fill="url(#ripple)"/>`;
  for(let i=0;i<14;i++)s+=`<path class="wave" style="animation-delay:${-i*.7}s" d="M${(i*137)%1500} ${60+i*72} q15 -10 30 0 t30 0" stroke="#fff6" stroke-width="3" fill="none"/>`;
  const by=mapData.progress.by;
- for(const [sub,I] of Object.entries(ISL)){const b=by[sub],p=b?Math.round(100*(b.mastered+b.review)/b.total):0,h=hash(sub);
+ for(const [sub,I] of Object.entries(ISL)){const b=by[sub];if(!b)continue;const p=Math.round(100*(b.mastered+b.review)/b.total),h=hash(sub);
   s+=`<g class="isl" data-s="${sub}"><path d="${blob(I.x,I.y,I.r*1.34,h,40,1.3)}" fill="#80deea" opacity=".45"/><path class="foam" d="${blob(I.x,I.y,I.r*1.2,h+.1,40)}" fill="#b2ebf2" opacity=".7" stroke="#fff" stroke-width="${I.r/40}" stroke-dasharray="${I.r/12} ${I.r/18}"/>
   <path d="${blob(I.x,I.y,I.r*1.12,h)}" fill="#f6d58e" stroke="#e8b960" stroke-width="${I.r/60}"/><path d="${blob(I.x,I.y,I.r*1.02,h+.3)}" fill="url(#grass)"/>
   <path d="${blob(I.x,I.y,I.r*.95,h+.6)}" fill="${I.c}" opacity=".22"/>${hills(I,sub)}
@@ -227,7 +227,7 @@ function drawMap(){const{pos,doms,trails}=layout,codes=mapData.codes;const LK=st
  // one group per state: one filter / one animation per group keeps ~1,900 nodes cheap on phones
  s+=`<g class="nodes" stroke-width="${(rad/4).toFixed(2)}"><g class="g-x" fill="#cfd8dc" stroke="#eceff1">${G.x}</g><g class="g-l" fill="${COL.l}" stroke="#fff">${G.l}</g><g class="g-r" fill="${COL.r}" stroke="#fff">${G.r}</g>
  <g class="g-m" fill="${COL.m}" stroke="#fff8e1" filter="url(#glow)">${G.m}</g><g class="g-v" fill="${COL.v}" stroke="#fff">${G.v}</g><g pointer-events="none">${fl.join('')}</g></g>`;
- for(const [sub,I] of Object.entries(ISL)){if(zoomed&&zoomed!==sub)continue;const b=by[sub],p=b?Math.round(100*(b.mastered+b.review)/b.total):0;const fs=zoomed?I.r/8:Math.max(20,I.r/7);s+=banner2(I,sub,p,fs);}
+ for(const [sub,I] of Object.entries(ISL)){if(zoomed&&zoomed!==sub)continue;const b=by[sub];if(!b)continue;const p=Math.round(100*(b.mastered+b.review)/b.total);const fs=zoomed?I.r/8:Math.max(20,I.r/7);s+=banner2(I,sub,p,fs);}
  if(zoomed)for(const {d,a} of doms[zoomed]){const I=ISL[zoomed];const lb=d.length>16?d.split(/ & | and /)[0]:d;s+=`<text pointer-events="none" x="${I.x+I.r*1.0*Math.cos(a)}" y="${I.y+I.r*1.0*Math.sin(a)}" font-size="${I.r/(doms[zoomed].length>10?24:17)}" text-anchor="middle" fill="#3e2723" font-weight="800" stroke="#fff8e1" stroke-width="${I.r/80}" paint-order="stroke">${esc(lb)}</text>`;}
  if(!zoomed){s+=ship(250,985,.9,'#42a5f5',22,LK.ship)+ship(1180,960,.9,'#ec407a',28,LK.ship)+ship(1500,560,.8,'#ffca28',25,LK.ship)+compass(1500,110,55);
   // big "your ship" so a worn Golden Galleon (etc.) is obvious — decorative edge boats stay too
@@ -561,7 +561,7 @@ function feedbackCard(F,{then,preview}={}){if(!F?.questions?.length||document.qu
 if(location.hash==='#feedback-preview')setTimeout(()=>feedbackCard({questions:["What's something you've been wondering about lately?","What was the most fun part of Jane lately, and why?"]},{preview:true}),600);
 if(location.hash==='#quest-preview')api('/api/state').then(s=>s.quest&&questReveal(s.quest));
 if(location.hash==='#quest-celebrate-preview'){document.querySelector('.tab[data-v=play]')?.click();
- api('/api/state').then(s=>{campaignHUD(s);questCelebrate({date:'preview',title:(s.quest?.title)||'Captain Comet\'s Lost Treasure',name:(s.quest?.medal?.name)||'Comet Treasure Medal',emoji:(s.quest?.medal?.emoji)||'💎',questEmoji:s.quest?.emoji||'🏴‍☠️',subjects:['Mathematics','Science'],preferSubject:'Mathematics',topicIds:[],trail:{filled:s.campaign?.filled||3,trailLen:s.campaign?.trailLen||12},stages:s.quest?.stages?.length||5},s);});}
+ api('/api/state').then(s=>{campaignHUD(s);questCelebrate({date:'preview',title:(s.quest?.title)||'Captain Comet\'s Lost Treasure',name:(s.quest?.medal?.name)||'Comet Treasure Medal',emoji:(s.quest?.medal?.emoji)||'💎',questEmoji:s.quest?.emoji||'🏴‍☠️',subjects:['Mathematics'],preferSubject:'Mathematics',topicIds:[],trail:{filled:s.campaign?.filled||3,trailLen:s.campaign?.trailLen||12},stages:s.quest?.stages?.length||5},s);});}
 
 // ---------- glossary: dotted key terms with kid definitions (hover on desktop, tap on phones) ----------
 let GLOSS={},GRE=null,PACKT={},GUSED=new Set();

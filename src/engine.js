@@ -29,7 +29,7 @@ export function graph(TAX){const byId={},pre={},post={};for(const t of TAX.topic
   const boss=new Set(Object.values(ends).flatMap(a=>a.filter(id=>dd(id)>=3).sort((a,b)=>dd(b)-dd(a)).slice(0,2)));
   // topics a household hides (HIDE_REGIONS, lib-regions.mjs) are not in the graph; their small records only let medals earned on them still list
   const hidden={};for(const t of TAX.hidden?.topics||[])if(!byId[t.id])hidden[t.id]=t;
-  return{topics:TAX.topics,byId,pre,post,boss,aliases:TAX.aliases||{},hidden};}
+  return{topics:TAX.topics,byId,pre,post,boss,aliases:TAX.aliases||{},hidden,scope:TAX.scope};}
 export const blank=()=>({v:2,name:NAME,points:0,stars:0,streak:0,bestStreak:0,solved:0,badges:[],medals:[],firstDone:false,ts:{},current:null,
   focus:null,placement:{done:false,asked:0,per:{},queue:[]},sinceReview:0,sinceChoice:0,recent:[],packSeen:{},itemsServed:0,rev:0});
 export function migrate(old,g){if(old&&old.v===2){if(!old.medals)backfillMedals(old,g);upgrade(old,g);return old;}const S=blank();if(!old)return S;
@@ -390,16 +390,16 @@ export function placementSummary(S,g,pack,now){const L={},beyond=new Set();
   for(const l of Object.values(L))if(!l.passed&&l.tried.length)l.below=Math.min(...l.tried.map(x=>x.band??99));
   return{date:pack.date,at:now,ladders:L,beyondMap:[...beyond]};}
 const BUDGET={Mathematics:6,Science:4,English:4,History:3,'Personal & Social Development':2,'Life Skills':2,Computing:2,'Learning to Learn':2};
-function seedPlacement(S,g,pack){const subs=Object.keys(BUDGET),q=[];const packIds=new Set((pack?.topics||[]).map(t=>t.topicId));
+function seedPlacement(S,g,pack){const subs=Object.keys(BUDGET).filter(s=>g.topics.some(t=>t.subject===s)),q=[];const packIds=new Set((pack?.topics||[]).map(t=>t.topicId));
   // window around the learner's age (ages 9-11 for a 10-10.9 year old); above a subject's taxonomy ceiling, its top band
   const lo0=Math.floor(TARGET_AGE)-1,hi0=Math.floor(TARGET_AGE)+1;
   for(const sub of subs){const top=subjectCeiling(g,sub),lo=Math.min(lo0,top-1),hi=Math.max(Math.min(hi0,top),lo);
     const c=g.topics.filter(t=>t.subject===sub&&t.ageRangeStart>=lo&&t.ageRangeStart<=hi&&unknown(S,t.id));
     c.sort((a,b)=>(packIds.has(b.id)-packIds.has(a.id))*100+(ancestors(g,b.id)-ancestors(g,a.id))-(Math.abs(a.ageRangeStart-TARGET_AGE)-Math.abs(b.ageRangeStart-TARGET_AGE))*2);
     if(c[0])q.push(c[0].id);}
-  const m=q.shift();S.placement.queue=[m,...q];}
+  S.placement.queue=q;}
 function placementNext(S,g,pack){const P=S.placement;if(P.done)return null;if(!P.seeded){const keep=P.queue;seedPlacement(S,g,pack);P.queue=[...keep,...P.queue];P.seeded=true;}
-  while(P.queue.length){const id=P.queue.shift();const sub=g.byId[id].subject;if((P.per[sub]||0)>=BUDGET[sub])continue;if(!unknown(S,id))continue;return id;}
+  while(P.queue.length){const id=P.queue.shift();if(!g.byId[id])continue;const sub=g.byId[id].subject;if((P.per[sub]||0)>=BUDGET[sub])continue;if(!unknown(S,id))continue;return id;}
   P.done=true;return null;}
 function placementResult(S,g,id,ok){const P=S.placement;const sub=g.byId[id].subject;P.per[sub]=(P.per[sub]||0)+1;P.asked++;
   if((P.per[sub]||0)>=BUDGET[sub])return;const nx=ok?probeUp(S,g,id):probeDown(S,g,id);if(nx)P.queue.unshift(nx);}
@@ -518,7 +518,7 @@ export function pickFocus(S,g,pack,now,opt={}){const packIds=new Set((pack?.topi
   if(!c.length)return null;const seenA=seenAreas(S,g),sc=new Map(c.map(t=>[t.id,focusScore(S,g,t.id,packIds,seenA)]));c.sort((a,b)=>sc.get(b.id)-sc.get(a.id));return c[0].id;}
 export function next(S,g,pack,now){
   // a new learner with a placement quest skips the pizza starter (it is a 5th-grade question; the placement finds the level)
-  if(!S.firstDone&&pack?.placement)S.firstDone=true;
+  if(!S.firstDone&&(pack?.placement||!g.byId[PIZZA_ID]))S.firstDone=true;
   if(!S.firstDone){S.firstDone=true;const it={kind:'math',type:'input',q:'Your pizza has 8 slices. You eat 3, your friend eats 2. What fraction is left?',answer:'3/8',
     hint:'Count the slices that are still on the plate: 8 − 3 − 2. Put that number over 8, the total slices.',explain:'8 − 3 − 2 = 3 slices left out of 8, so 3/8 of the pizza is left!',
     vis:{type:'pizza',slices:8,eaten:5},bonus:{q:'Bonus ⭐: write 3/8 as a decimal!',a:'0.375'},first:true,format:'explore',lvl:4};
@@ -774,6 +774,7 @@ function finish(S,r,ev,noChoice){if(r.done&&!noChoice&&!S.mini){S.sinceChoice++;
 export function choose(S,g,c,pack,now){const cur=S.focus&&g.byId[S.focus];let msg='Keep going — you\'re doing great!',id=null;
   if(c==='harder'){id=pickFocus(S,g,pack,now,{subject:cur?.subject,minAge:(cur?.ageRangeStart||10)+1});msg='Ooh, a challenge! Let\'s go! 🚀';}
   else if(c==='easier'){if(cur&&S.ts[S.focus]?.lvl>1)S.ts[S.focus].lvl--;else id=pickFocus(S,g,pack,now,{subject:cur?.subject,maxAge:(cur?.ageRangeStart||10)-1});msg='Great choice — practice makes perfect!';}
+  else if(c==='different'&&g.scope==='mathematics'){const domains=[...new Set(g.topics.map(t=>t.domain))].filter(d=>d!==cur?.domain);for(const domain of domains){id=pickFocus(S,g,pack,now,{domain,unseen:true});if(id)break;}if(!id)for(const domain of domains){id=pickFocus(S,g,pack,now,{domain});if(id)break;}if(id)msg='A different maths topic: '+(g.byId[id].sn||g.byId[id].name)+'! 🎨';}
   else if(c==='different'){const ns={notSubject:cur?.subject||'Mathematics'};id=pickFocus(S,g,pack,now,{...ns,unseen:true})||pickFocus(S,g,pack,now,{unseen:true})||pickFocus(S,g,pack,now,ns);msg=id?`Something new: ${g.byId[id].sn||g.byId[id].name}! 🎨`:msg;}
   else if(c==='fractions'){id=pickFocus(S,g,pack,now,{domain:'Fractions'});msg='Back to fractions! 🍕';}
   if(id)S.focus=id;S.current=null;return{jane:msg};}

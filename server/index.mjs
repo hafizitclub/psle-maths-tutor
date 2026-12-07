@@ -13,7 +13,7 @@ if(!fs.existsSync(path.join(PUBLIC,'tax.json'))||!fs.existsSync(path.join(ROOT,'
 const {default:worker}=await import('../src/worker.js');
 const VERSION=JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version;
 const PORT=+(process.env.PORT||8787),HOST=process.env.HOST||'127.0.0.1';
-const DATA_DIR=path.resolve(process.env.DATA_DIR||path.join(ROOT,'local-data'));
+const DATA_DIR=path.resolve(process.env.DATA_DIR||path.join(ROOT,process.env.PSLE_ALL_SUBJECTS==='1'?'local-data':'local-data-psle'));
 const env={ASSETS:assets(PUBLIC),JANE_KV:fileStore(DATA_DIR)};
 for(const k of ['LEARNER_NAME','LEARNER_AGE','LEARNER_GRADE'])if(process.env[k])env[k]=process.env[k];
 // One request at a time touches storage (the Worker does read-modify-write on the progress record).

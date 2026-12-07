@@ -16,6 +16,7 @@ id_ed25519*
 # --- the learner's personal data ---
 backups/
 local-data/
+local-data-psle/
 exports/
 packs/*.json
 packs/*/*.json

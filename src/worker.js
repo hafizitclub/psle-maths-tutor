@@ -1,3 +1,4 @@
+import {scopedPack,cleanScopeState} from './psle-scope.js';
 import * as E from './engine.js';import * as PR from './parent.js';import {VERSION} from './version.js';import * as PF from './profiles.js';import * as FBK from './feedback.js';import * as Sync from './sync.js';
 let G=null;
 async function graph(env){if(!G){const r=await env.ASSETS.fetch(new Request('https://assets.local/tax.json'));G=E.graph(await r.json());}return G;}
@@ -56,9 +57,10 @@ export default{async fetch(req,env){E.configure(env);const u=new URL(req.url),P=
  const raw=await KV.get(K('progress'),'json');const FB=await KV.get(K('feedback'),'json');cfg();let S=E.migrate(raw,g);const migrated=raw&&raw.v!==2;
  const S0=JSON.stringify(S);
  // ---- quests (v0.5): ONE current quest (E.questLineup). A newer quest pack waits hidden until the current one is finished.
- const todayPack=await KV.get(LK('lessons:')+today,'json');const PC={[today]:todayPack};
+ const todayPack=scopedPack(await KV.get(LK('lessons:')+today,'json'),g);const PC={[today]:todayPack};
  const ld=[];{let cur;do{const l=await KV.list({prefix:LK('lessons:'),cursor:cur});ld.push(...l.keys.map(k=>k.name.slice(LK('lessons:').length)));cur=l.list_complete?null:l.cursor;}while(cur);}
- const recent=ld.filter(d=>d<=today).sort().slice(-30);await Promise.all(recent.filter(d=>!(d in PC)).map(async d=>PC[d]=await KV.get(LK('lessons:')+d,'json')));
+ const recent=ld.filter(d=>d<=today).sort().slice(-30);await Promise.all(recent.filter(d=>!(d in PC)).map(async d=>PC[d]=scopedPack(await KV.get(LK('lessons:')+d,'json'),g)));
+ cleanScopeState(S,g,PC);
  const qrec=d=>S.quests?.[d]||{};const LU=()=>E.questLineup(S,Object.fromEntries(recent.map(d=>[d,PC[d]])),today);
  const withBoost=async p=>{if(!p?.quest)return p;const b=await KV.get(LK('boost:')+p.date,'json');return b?E.applyBoost(p,b):p;};
  const choosePack=async()=>{const d=LU().current;return d?withBoost(PC[d]):todayPack;};
@@ -83,7 +85,7 @@ export default{async fetch(req,env){E.configure(env);const u=new URL(req.url),P=
  if(P==='/parent'){ // read-only: returns before any KV write
    const ds=[...Array(14)].map((_,i)=>ptDate(now-(13-i)*864e5));const logs={};await Promise.all(ds.map(async d=>logs[d]=(await KV.get(K('log:'+d),'json'))||[]));
    const qp={};for(const d of recent)if(PC[d]?.quest)qp[d]=PC[d];const boosts={};await Promise.all(Object.keys(qp).map(async d=>boosts[d]=await KV.get(LK('boost:')+d,'json')));
-   const tomorrowPack=await KV.get(LK('lessons:')+ptDate(now+864e5),'json');cfg();
+   const tomorrowPack=scopedPack(await KV.get(LK('lessons:')+ptDate(now+864e5),'json'),g);cfg();
    const kids=await Promise.all(REG.learners.map(async l=>[l,l.id===LR.id?S:await KV.get(l.prefix+'progress','json')]));cfg();
    const prim=LR.id===REG.primary,actual=prim?{grade:env.LEARNER_GRADE||LR.grade||'',age:env.LEARNER_AGE??LR.age}:{grade:LR.grade||'',age:LR.age};
    const data=PR.parentData({S,g,now,today,logs,packs:qp,tomorrowPack,boosts,actual});data.sandbox=sbx||undefined;

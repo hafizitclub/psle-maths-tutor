@@ -79,7 +79,11 @@ if(miss)throw Error('topics without kid prompt: '+miss);
 const topics=topicsAll.filter(t=>!hidden.has(t.id));
 // hidden topics keep a small record so progress and medals earned on them still show (trophies), never as playable topics
 const hiddenOut={regions:hideCodes,topics:topicsAll.filter(t=>hidden.has(t.id)).map(t=>({id:t.id,subject:t.subject,domain:t.domain,name:t.name,sn:t.sn,ic:t.ic,tier:t.tier,regions:regionOf(t.id)}))};
-fs.writeFileSync('public/tax.json',JSON.stringify({topics,deps,aliases,hidden:hiddenOut}));
+const fullTax={topics,deps,aliases,hidden:hiddenOut};
+const {mathTaxonomy}=await import('./src/psle-scope.js');
+const appTax=process.env.PSLE_ALL_SUBJECTS==='1'?fullTax:mathTaxonomy(fullTax);
+fs.writeFileSync('public/tax.json',JSON.stringify(appTax));
+console.log('Learning scope:',appTax.scope||'all subjects','—',appTax.topics.length,'playable topics');
 if(hideCodes.length)console.log(`regions: hiding ${hideCodes.join(',')} (${setting.source}): ${hidden.size} topics left out`);
 console.log(`checks: ${topics.filter(t=>t.ck).length} check-understanding items${ckSkipped?` (${ckSkipped} skipped: pending or hidden here)`:''}`);
 console.log('topics',topics.length,'jane',janeTopics.length,'pending',pending.size,'hidden',hidden.size,'deps',deps.length,'mcq',Object.keys(kid).length,'tiers g/s',g70,s40);

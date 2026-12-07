@@ -192,7 +192,7 @@ const seen=new Set();let nq=0,nGraded=0,nReview=0,nRevStages=0,nDeep=0,nCards=0;
 // down to fallbacks; passing a stage skips the rest of its ladder. No teach cards, guided practice or boss required.
 if(pack.placement!=null){const T=pack.topics||[];if(pack.placement!==true)E('placement','true (or leave it out)');if(!Q)E('placement','a placement pack is a quest: add the "quest" block');
   if(pack.honors)E('honors','a placement quest cannot honor a Market pick');if(T.length<4||T.length>7)E('placement',`4-7 stages (has ${T.length})`);
-  const subs=new Set(T.map(t=>byId[t.topicId]?.subject).filter(Boolean));if(subs.size<3)E('placement',`cover at least 3 subjects (has ${subs.size})`);
+  const subs=new Set(T.map(t=>byId[t.topicId]?.subject).filter(Boolean));if(tax.scope==='mathematics'){const domains=new Set(T.map(t=>byId[t.topicId]?.domain).filter(Boolean));if(domains.size<3)E('placement',`cover at least 3 maths domains (has ${domains.size})`);}else if(subs.size<3)E('placement',`cover at least 3 subjects (has ${subs.size})`);
   const lastBand={};T.forEach((t,i)=>{const P=`topics[${i}]`,tp=byId[t.topicId];
     if(typeof t.ladder!=='string'||!/^[a-z][a-z0-9-]{0,23}$/.test(t.ladder))E(P+'.ladder','a short lowercase key such as "math" (stages of one subject share it)');
     if(typeof t.band!=='number'||!(t.band>=4&&t.band<=18))E(P+'.band','the level (age band 4-18), normally the topic\'s ageRangeStart');

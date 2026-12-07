@@ -5,7 +5,7 @@ import {execFileSync} from 'child_process';import fs from 'fs';import path from 
 import {fileStore} from './server/file-kv.mjs';import * as PF from './src/profiles.js';
 export const DIR=path.dirname(fileURLToPath(import.meta.url));
 export const LOCAL=process.argv.includes('--local')||/^(file|local)$/i.test(process.env.STORAGE||'');
-export const DATA_DIR=path.resolve(process.env.DATA_DIR||path.join(DIR,'local-data'));
+export const DATA_DIR=path.resolve(process.env.DATA_DIR||path.join(DIR,process.env.PSLE_ALL_SUBJECTS==='1'?'local-data':'local-data-psle'));
 const FS=LOCAL?fileStore(DATA_DIR):null;
 // Where backups/ and exports/ go: next to the repo (remote mode) or inside DATA_DIR (local mode, e.g. the Docker volume).
 export const outDir=sub=>LOCAL?path.join(DATA_DIR,sub):path.join(DIR,sub);
