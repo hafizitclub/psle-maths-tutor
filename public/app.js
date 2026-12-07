@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id);let st,TAX,timerInt;
 const api=(p,b)=>fetch(p,{method:b?'POST':'GET',headers:{'content-type':'application/json'},body:b&&JSON.stringify(b)}).then(r=>r.json());
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Render only learner-facing math text; keep payloads and glossary attributes raw.
+const mathText=s=>st?.item?.topic?.subject==='Mathematics'?window.PSLEMath.fractionHTML(s,esc):esc(s);
 // ---------- visuals ----------
 function pizza(n,eaten){const cx=100,cy=100,r=90;let s=`<svg viewBox="0 0 200 200" role="img" aria-label="pizza with ${n} slices, ${eaten} eaten">`;
  for(let i=0;i<n;i++){const a1=2*Math.PI*i/n-Math.PI/2,a2=2*Math.PI*(i+1)/n-Math.PI/2,x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2),gone=i<eaten;
@@ -38,14 +40,14 @@ function render(s){answerLock=false;const nextId=s?.item?.id;if(shownItemId!==un
  bossBar(p);
  if(p.intro){$('intro').hidden=false;$('intro').innerHTML=`<h3>${esc(p.intro.emoji||'✨')} ${gl(p.intro.title||'',new Set())}</h3><div>${gl(p.intro.story||'',new Set())}</div>`;}else $('intro').hidden=true;
  medalRow(s);
- $('steps').innerHTML=p.steps?.length?`<div class="steps"><b>🧭 Start like this:</b><ol>${p.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:'';
+ $('steps').innerHTML=p.steps?.length?`<div class="steps"><b>🧭 Start like this:</b><ol>${p.steps.map(x=>`<li>${mathText(x)}</li>`.join('')}</ol></div>`:'';
  const canStuck=p.type!=='card'&&p.type!=='self';$('stuckf').hidden=!canStuck;
  const nWh=s.wallet?.hintTokens|0,hasWh=!!p.whisper;const whBtn=canStuck&&p.stage!=='bonus'&&(nWh||hasWh)?`<button type="button" class="whisperb" onclick="whisperTap()" ${hasWh?'disabled':''}>💡 ${hasWh?'Whisper used':`Jane whisper (${nWh})`}</button>`:'';
  $('srow').innerHTML=(canStuck&&p.type!=='input'?'<button type="button" class="stuckb" onclick="stuckTap()">I\'m stuck 🤔</button>':'')+(p.gate&&!p.gate.spot?'<button type="button" class="ghost provelink" onclick="openProve()">🎟️ Prove-It tickets</button>':'')+whBtn;showHelp(p.help);if(p.whisper)showWhisper(p.whisper);
  $('extra').innerHTML=p.stage==='bonus'?'<button class="ghost" onclick="skip()">Skip bonus ➡</button>':'';$('mc').innerHTML='';
  if(INTER[p.type]){$('f').style.display='none';INTER[p.type](p);}
  else if(p.type==='mc'||p.type==='self'){$('f').style.display='none';const ch=p.type==='self'?[['yes',p.choices[0]],['kinda',p.choices[1]],['no',p.choices[2]]]:p.choices.map(c=>[c,c]);
-  $('mc').innerHTML=ch.map(([v,l])=>`<button data-v="${esc(v)}">${esc(l)}</button>`).join('');$('mc').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(p.blank&&$('blankslot')){$('blankslot').textContent=b.dataset.v;$('blankslot').classList.add('filled');setTimeout(()=>send(b.dataset.v),450);}else send(b.dataset.v);});}
+  $('mc').innerHTML=ch.map(([v,l])=>`<button data-v="${esc(v)}"><span>${mathText(l)}</span></button>`).join('');$('mc').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(p.blank&&$('blankslot')){$('blankslot').innerHTML=mathText(b.dataset.v);$('blankslot').classList.add('filled');setTimeout(()=>send(b.dataset.v),450);}else send(b.dataset.v);});}
  else{$('f').style.display='flex';$('a').value='';$('a').placeholder=p.creative?(p.placeholder||'Your idea!'):p.vis?.type==='pizza'||/fraction/i.test(p.topic.domain)?'Your answer (like 3/8)':'Your answer';setTimeout(()=>$('a').focus(),50);}
  if(p.timed){const end=Date.now()+p.timed*1000;$('timer').innerHTML='<div class="tbar"><i id="tb"></i></div><div class="small" id="tl"></div>';
   timerInt=setInterval(()=>{const left=Math.max(0,end-Date.now());$('tb').style.transform=`scaleX(${left/(p.timed*1000)})`;$('tl').textContent=left?`⚡ ${Math.ceil(left/1000)}s for a speed bonus!`:'Time\'s up for the bonus — but keep going, you can still get it!';if(!left)clearInterval(timerInt);},200);}}
@@ -69,10 +71,10 @@ async function send(v){if(answerLock||!v||$('pcard').classList.contains('busy'))
  if(r.boss){if(st?.item)st.item.boss=r.boss;$('bossbar').innerHTML=bossHTML(r.boss,st?.item?.topicId);$('bossbar').querySelector('.boss')?.classList.add('shake');}
  // Quest complete: celebratory high-five BEFORE free play — hold state until they pick an option.
  if(r.questDone){lockAnswers();chips(r.state);window._afterQuest=r.state;say(r.jane);const go=()=>questCelebrate(r.questDone,r.state);
-  if(r.reveal){$('extra').innerHTML=`<p style="font-size:1.3rem">✅ Answer: <b>${esc(String(r.reveal).replace(/\|/g,' → '))}</b></p><button onclick="next()">Next ➡</button>`;window._next=r.state;window._questDone=r.questDone;window._mini=null;return;}
+  if(r.reveal){$('extra').innerHTML=`<p style="font-size:1.3rem">✅ Answer: <b>${mathText(String(r.reveal).replace(/\|/g,' → '))}</b></p><button onclick="next()">Next ➡</button>`;window._next=r.state;window._questDone=r.questDone;window._mini=null;return;}
   if(r.medal){reveal(r.medal,r.inferred,go);return;}setTimeout(go,400);return;}
  if(r.askChoice){chips(r.state);return ask(r.jane);}
- if(r.reveal){say(r.jane);$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML=`<p style="font-size:1.3rem">✅ Answer: <b>${esc(String(r.reveal).replace(/\|/g,' → '))}</b></p><button onclick="next()">Next ➡</button>`;window._next=r.state;window._mini=r.miniDone?r:null;chips(r.state);return;}
+ if(r.reveal){say(r.jane);$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML=`<p style="font-size:1.3rem">✅ Answer: <b>${mathText(String(r.reveal).replace(/\|/g,' → '))}</b></p><button onclick="next()">Next ➡</button>`;window._next=r.state;window._mini=r.miniDone?r:null;chips(r.state);return;}
  if(r.retry){const how=syncCard(r);say(r.jane);if(how==='same'){if(st.item.type==='input')$('a').select();else if(INTER[st.item.type])setTimeout(()=>render(st),900);}return;}
  if(r.state)render(r.state);say(r.jane);}
 function ask(prev){$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML='<div class="choices">'+[['harder','🚀 Harder!'],['same','👍 Keep going'],['easier','🐢 Easier'],['different','🎨 New subject'],['fractions','🍕 Fractions']].map(([c,l])=>`<button onclick="choose('${c}')">${l}</button>`).join('')+'</div>';
@@ -85,9 +87,9 @@ async function stuckTap(){if($('pcard').classList.contains('busy'))return;$('pca
 async function skipNow(){if($('pcard').classList.contains('busy'))return;$('pcard').classList.add('busy');let r;try{r=await postWrite('/api/skip',writeBody());}finally{$('pcard').classList.remove('busy');}
  if(!r||(r.error&&!r.mismatch&&!r.stale))return;if(r.stale){say(r.jane||'Hang on, that answer was a moment behind. Try it once more? 🔄');return;}if(r.mismatch){syncCard(r);say(r.jane||'This question already moved on! Here is the one on your screen. 🙌');return;}if(r.questDone){lockAnswers();chips(r.state);window._afterQuest=r.state;setTimeout(()=>questCelebrate(r.questDone,r.state),300);say(r.jane);return;}if(r.miniDone){chips(r.state);return miniEnd(r);}if(r.state)render(r.state);say(r.jane);}
 function tryAgain(){if(st?.item?.type==='input'){$('a').focus();$('a').select();}else $('mc').scrollIntoView({behavior:'smooth',block:'center'});}
-function showHelp(h){const el=$('help');if(!h){el.hidden=true;el.innerHTML='';return;}el.hidden=false;const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+function showHelp(h){const el=$('help');if(!h){el.hidden=true;el.innerHTML='';return;}el.hidden=false;const li=a=>(a||[]).map(x=>`<li>${mathText(x)}</li>`).join('');
  el.innerHTML=h.step<2?`<div class="help"><div class="hl">💡 Hint</div><p>${gl(h.hint,new Set())}</p><div class="hb"><button type="button" class="ghost" onclick="tryAgain()">✏️ I'll try</button><button type="button" class="stuckb" onclick="stuckTap()">Still stuck 🤔</button></div></div>`
-  :`<div class="help"><div class="hl">💡 Hint</div><p>${gl(h.hint,new Set())}</p>${h.example?`<div class="hl">👀 Watch me do one</div><div class="ex"><b>${esc(h.example.title)}</b><ol>${li(h.example.steps)}</ol></div>`:''}${h.start?.length?`<div class="hl">🚀 Your turn! Start like this:</div><ol class="start">${li(h.start)}</ol>`:''}
+  :`<div class="help"><div class="hl">💡 Hint</div><p>${gl(h.hint,new Set())}</p>${h.example?`<div class="hl">👀 Watch me do one</div><div class="ex"><b>${mathText(h.example.title)}</b><ol>${li(h.example.steps)}</ol></div>`:''}${h.start?.length?`<div class="hl">🚀 Your turn! Start like this:</div><ol class="start">${li(h.start)}</ol>`:''}
   <div class="hb"><button type="button" onclick="tryAgain()">✏️ I'll try!</button><button type="button" class="skipb" onclick="skipNow()">⏭️ Skip for now</button></div><div class="small">Skipping is OK! No hearts lost. We'll come back to it later.</div></div>`;
  if(window.FX)FX.enter(el);}
 $('stuckf').onclick=()=>stuckTap();
@@ -347,22 +349,22 @@ const checkBtn=(f,label='Check ✔')=>{$('extra').innerHTML=`<button class="chec
 const INTER={
  card(p){$('pcard').classList.add('cardy');
   if(p.card==='learn'||p.card==='powerup'){const ex=p.example||{},S=ex.steps||[];let k=0;
-   $('q').innerHTML=`<div class="kcard k-learn"><div class="kemo">${esc(p.emoji||(p.card==='learn'?'🧠':'🔋'))}</div><div class="klbl">${p.card==='learn'?'🧠 Learn it':'🔋 Power-up'}</div><h3>${gl(p.title||p.q)}</h3><p>${gl(p.body||'')}</p>${S.length?`<div class="ex"><b>👀 Watch: ${esc(ex.prompt||'')}</b><ol id="exs"></ol></div>`:''}</div>`;$('mc').innerHTML='';
-   const nb=()=>{if(k<S.length){$('extra').innerHTML=`<button class="check" id="chk">${k?'Next step ➡':'Show me how ➡'}</button>`;$('chk').onclick=()=>{$('exs').insertAdjacentHTML('beforeend',`<li>${esc(S[k++])}</li>`);nb();};}
+   $('q').innerHTML=`<div class="kcard k-learn"><div class="kemo">${esc(p.emoji||(p.card==='learn'?'🧠':'🔋'))}</div><div class="klbl">${p.card==='learn'?'🧠 Learn it':'🔋 Power-up'}</div><h3>${gl(p.title||p.q)}</h3><p>${gl(p.body||'')}</p>${S.length?`<div class="ex"><b>👀 Watch: ${mathText(ex.prompt||'')}</b><ol id="exs"></ol></div>`:''}</div>`;$('mc').innerHTML='';
+   const nb=()=>{if(k<S.length){$('extra').innerHTML=`<button class="check" id="chk">${k?'Next step ➡':'Show me how ➡'}</button>`;$('chk').onclick=()=>{$('exs').insertAdjacentHTML('beforeend',`<li>${mathText(S[k++])}</li>`);nb();};}
     else{$('extra').innerHTML=`<button class="check" id="chk">${p.card==='learn'?'Got it! Let me try 🧠':'Let\'s go! ⚔️'}</button>`;$('chk').onclick=()=>send('ok');}};nb();return;}$('q').innerHTML=`<div class="kcard k-${p.card}"><div class="kemo">${esc(p.emoji||(p.card==='why'?'🧠':'🤩'))}</div><div class="klbl">${p.card==='why'?'💡 Why it works':'🤩 Fun fact!'}</div><h3>${gl(p.q)}</h3><p>${gl(p.body||'')}</p></div>`;
   $('mc').innerHTML='';$('extra').innerHTML=`<button class="check" id="chk">${p.card==='why'?'Got it! 🧠':'Whoa, cool! ➡'}</button>`;$('chk').onclick=()=>send('ok');},
- picture(p){$('mc').innerHTML=`<div class="pics">${p.choices.map((c,i)=>`<button class="pic" data-v="${esc(c)}"><span class="pe">${String(p.pics[i]||'').trim().startsWith('<svg')?cleanSVG(p.pics[i]):esc(p.pics[i]||'')}</span><span>${esc(c)}</span></button>`).join('')}</div>`;
+ picture(p){$('mc').innerHTML=`<div class="pics">${p.choices.map((c,i)=>`<button class="pic" data-v="${esc(c)}"><span class="pe">${String(p.pics[i]||'').trim().startsWith('<svg')?cleanSVG(p.pics[i]):esc(p.pics[i]||'')}</span><span>${mathText(c)}</span></button>`).join('')}</div>`;
   $('mc').querySelectorAll('.pic').forEach(b=>b.onclick=()=>{b.classList.add('picked');send(b.dataset.v);});},
- order(p){const L=document.createElement('ol');L.className='ord';L.innerHTML=p.items.map(x=>`<li><span class="grip">☰</span><span class="ot">${esc(x)}</span><span class="arr"><button class="up" aria-label="move up">▲</button><button class="dn" aria-label="move down">▼</button></span></li>`).join('');$('mc').innerHTML='<div class="small">Drag the cards (or tap ▲▼) into the right order!</div>';$('mc').appendChild(L);
+ order(p){const L=document.createElement('ol');L.className='ord';L.innerHTML=p.items.map(x=>`<li><span class="grip">☰</span><span class="ot" data-v="${esc(x)}">${mathText(x)}</span><span class="arr"><button class="up" aria-label="move up">▲</button><button class="dn" aria-label="move down">▼</button></span></li>`).join('');$('mc').innerHTML='<div class="small">Drag the cards (or tap ▲▼) into the right order!</div>';$('mc').appendChild(L);
   const mv=f=>window.FX?FX.flip(L,f):f();
   L.querySelectorAll('.up').forEach(b=>b.onclick=()=>{const li=b.closest('li');li.previousElementSibling&&mv(()=>L.insertBefore(li,li.previousElementSibling));b.focus();});
   L.querySelectorAll('.dn').forEach(b=>b.onclick=()=>{const li=b.closest('li');li.nextElementSibling&&mv(()=>L.insertBefore(li.nextElementSibling,li));b.focus();});
   let drag=null;L.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(!li||e.target.closest('button'))return;drag=li;li.classList.add('drag');li.setPointerCapture(e.pointerId);e.preventDefault();});
   L.addEventListener('pointermove',e=>{if(!drag)return;const o=[...L.children].find(li=>li!==drag&&(()=>{const r=li.getBoundingClientRect();return e.clientY>r.top&&e.clientY<r.bottom;})());if(o){const r=o.getBoundingClientRect(),ref=e.clientY<r.top+r.height/2?o:o.nextSibling;if(ref!==drag.nextSibling&&ref!==drag)mv(()=>L.insertBefore(drag,ref));}});
   const up=()=>{drag?.classList.remove('drag');drag=null;};L.addEventListener('pointerup',up);L.addEventListener('pointercancel',up);
-  checkBtn(()=>send([...L.querySelectorAll('.ot')].map(x=>x.textContent).join('|')));},
+  checkBtn(()=>send([...L.querySelectorAll('.ot')].map(x=>x.dataset.v).join('|')));},
  match(p){const C=['#7c4dff','#00b8d4','#ff6d00','#e91e63','#00c853','#ffab00'];const pair={};let selL=null;
-  $('mc').innerHTML=`<div class="small">Tap one on the left, then its partner on the right!</div><div class="match"><div>${p.left.map((x,i)=>`<button class="ml" data-i="${i}">${esc(x)}</button>`).join('')}</div><div>${p.right.map((x,i)=>`<button class="mr" data-i="${i}">${esc(x)}</button>`).join('')}</div></div>`;
+  $('mc').innerHTML=`<div class="small">Tap one on the left, then its partner on the right!</div><div class="match"><div>${p.left.map((x,i)=>`<button class="ml" data-i="${i}"><span>${mathText(x)}</span></button>`).join('')}</div><div>${p.right.map((x,i)=>`<button class="mr" data-i="${i}"><span>${mathText(x)}</span></button>`).join('')}</div></div>`;
   const paint=()=>{$('mc').querySelectorAll('.ml').forEach(b=>{const i=+b.dataset.i;b.style.background=pair[i]!=null?C[i%6]:selL===i?'#ffd54f':'';b.classList.toggle('paired',pair[i]!=null);b.classList.toggle('sel',selL===i);});
    $('mc').querySelectorAll('.mr').forEach(b=>{const j=+b.dataset.i,k=Object.keys(pair).find(i=>pair[i]===j);b.style.background=k!=null?C[k%6]:'';b.classList.toggle('paired',k!=null);});
    $('chk').disabled=Object.keys(pair).length<p.left.length;};
@@ -370,7 +372,7 @@ const INTER={
   $('mc').querySelectorAll('.mr').forEach(b=>b.onclick=()=>{if(selL==null)return;const j=+b.dataset.i;for(const i in pair)if(pair[i]===j)delete pair[i];pair[selL]=j;selL=null;paint();window.FX&&(FX.bump(b),FX.sound('pop'));});
   checkBtn(()=>send(p.left.map((l,i)=>`${l}=${p.right[pair[i]]}`).join('|')));paint();},
  truefalse(p){let k=0;const ans=[];$('mc').innerHTML=`<div class="tf"><div class="tfn" id="tfn"></div><div class="tfs" id="tfs"></div><div class="tfb"><button class="tt">✅ True</button><button class="ff">❌ False</button></div></div>`;
-  const show=()=>{$('tfn').textContent=`⚡ ${k+1} of ${p.statements.length}`;const e=$('tfs');e.textContent=p.statements[k];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');};
+  const show=()=>{$('tfn').textContent=`⚡ ${k+1} of ${p.statements.length}`;const e=$('tfs');e.innerHTML=mathText(p.statements[k]);e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');};
   const pick=v=>{ans.push(v);k++;if(k<p.statements.length)show();else{$('mc').querySelector('.tfb').remove();$('tfs').textContent='Checking your speed round… ⚡';send(ans.join(''));}};
   $('mc').querySelector('.tt').onclick=()=>pick('T');$('mc').querySelector('.ff').onclick=()=>pick('F');show();},
  numberline(p){const {min,max,step}=p.line,W=300,x=v=>20+(v-min)/(max-min)*(W-40);let val=null;
@@ -381,8 +383,8 @@ const INTER={
   let down=false;svg.style.touchAction='none';svg.addEventListener('pointerdown',e=>{down=true;svg.setPointerCapture(e.pointerId);set(e);});svg.addEventListener('pointermove',e=>down&&set(e));svg.addEventListener('pointerup',()=>down=false);
   checkBtn(()=>val!=null&&send(fmt(val)));$('chk').disabled=true;},
  fracbar(p){const n=p.parts,on=new Set();const W=300,w=(W-10)/n;
-  $('mc').innerHTML=`<div class="small">Tap the pieces to color them in!</div><svg viewBox="0 0 ${W} 80" class="fb">${[...Array(n)].map((_,i)=>`<rect data-i="${i}" x="${5+i*w}" y="10" width="${w}" height="60" rx="5"/>`).join('')}</svg><div class="nlv" id="fbv">0/${n}</div>`;
-  $('mc').querySelectorAll('rect').forEach(r=>r.onclick=()=>{const i=+r.dataset.i;on.has(i)?on.delete(i):on.add(i);r.classList.toggle('on');$('fbv').textContent=`${on.size}/${n}`;});
+  $('mc').innerHTML=`<div class="small">Tap the pieces to color them in!</div><svg viewBox="0 0 ${W} 80" class="fb">${[...Array(n)].map((_,i)=>`<rect data-i="${i}" x="${5+i*w}" y="10" width="${w}" height="60" rx="5"/>`).join('')}</svg><div class="nlv" id="fbv">${mathText(`0/${n}`)}</div>`;
+  $('mc').querySelectorAll('rect').forEach(r=>r.onclick=()=>{const i=+r.dataset.i;on.has(i)?on.delete(i):on.add(i);r.classList.toggle('on');$('fbv').innerHTML=mathText(`${on.size}/${n}`);});
   checkBtn(()=>send(`${on.size}/${n}`));}};
 
 // ---------- quest strip, mini-sessions ----------
@@ -541,13 +543,13 @@ function glEntries(){const all={...GLOSS};for(const [k,v] of Object.entries(PACK
 let GKEY='';
 function gl(text,used=GUSED){text=String(text??'');const all=glEntries(),key=Object.keys(PACKT||{}).join('|');
  if(!GRE||GKEY!==key){const ks=Object.keys(all).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));GRE=ks.length?new RegExp(`(^|[^A-Za-z0-9'’-])(${ks.join('|')})(s|es)?(?![A-Za-z0-9-])`,'gi'):null;GKEY=key;}
- if(!GRE)return esc(text);let out='',last=0;GRE.lastIndex=0;let m;
+ if(!GRE)return mathText(text);let out='',last=0;GRE.lastIndex=0;let m;
  while((m=GRE.exec(text))){const k=m[2].toLowerCase(),en=all[k];const st=m.index+m[1].length,word=m[2]+(m[3]||'');
   if(!en||used.has(en.w.toLowerCase())||/\d[\/.]?$/.test(text.slice(0,st))){continue;}used.add(en.w.toLowerCase());
-  out+=esc(text.slice(last,st))+`<span class="gt" tabindex="0" role="button" data-k="${esc(k)}">${esc(word)}</span>`;last=st+word.length;}
- return out+esc(text.slice(last));}
+  out+=mathText(text.slice(last,st))+`<span class="gt" tabindex="0" role="button" data-k="${esc(k)}">${esc(word)}</span>`;last=st+word.length;}
+ return out+mathText(text.slice(last));}
 function gpop(el){const all=glEntries(),en=all[el.dataset.k];if(!en)return;let p=$('gpop');if(!p){p=document.createElement('div');p.id='gpop';p.className='gpop';document.body.appendChild(p);}
- p.innerHTML=`<i class="garrow"></i><div class="gw">${esc(en.e||'📘')} <b>${esc(en.w)}</b></div><div>${esc(en.d)}</div>`;p.setAttribute('role','tooltip');p.hidden=false;const r=el.getBoundingClientRect(),W=Math.min(300,innerWidth-20);p.style.width=W+'px';
+ p.innerHTML=`<i class="garrow"></i><div class="gw">${esc(en.e||'📘')} <b>${esc(en.w)}</b></div><div>${mathText(en.d)}</div>`;p.setAttribute('role','tooltip');p.hidden=false;const r=el.getBoundingClientRect(),W=Math.min(300,innerWidth-20);p.style.width=W+'px';
  if(window.FX&&FX.place(el,p,p.querySelector('.garrow'))){document.querySelectorAll('.gt.open').forEach(x=>x.classList.remove('open'));el.classList.add('open');FX.sound('pop');}else{
  p.style.position='';p.style.left=Math.max(10,Math.min(innerWidth-W-10,r.left+r.width/2-W/2))+'px';const top=r.bottom+8;p.style.top=(top+120>innerHeight?r.top-p.offsetHeight-8:top)+scrollY+'px';
  document.querySelectorAll('.gt.open').forEach(x=>x.classList.remove('open'));el.classList.add('open');}
@@ -646,7 +648,7 @@ function chestReveal(p){const o=document.createElement('div');o.className='freve
  document.body.appendChild(o);confetti(50);const close=()=>{o.remove();};o.querySelector('#frok').onclick=close;o.onclick=e=>{if(e.target===o)close();};setTimeout(()=>$('frok')?.focus(),50);}
 // Jane whisper: spends one hint token on the question on screen (ungraded: never costs a try, a heart or the streak)
 function showWhisper(text){const h=$('help');if(!h)return;h.hidden=false;let box=h.querySelector('.whisper-box');if(!box){box=document.createElement('div');box.className='whisper-box';h.prepend(box);}
- box.innerHTML=`<span class="wlbl">💡 Jane whisper (not the free pep talk above)</span>${esc(text)}`;}
+ box.innerHTML=`<span class="wlbl">💡 Jane whisper (not the free pep talk above)</span>${mathText(text)}`;}
 async function whisperTap(){if($('pcard').classList.contains('busy'))return;let r;try{r=await postWrite('/api/whisper',writeBody());}catch{return;}if(r.stale||r.mismatch){if(r.state)syncCard(r);say(r.jane||r.error||'');return;}if(r.error){say(r.error);return;}
  showWhisper(r.whisper);say('💡 That was a Jane whisper — a trap tip for THIS question (not just a pep talk).');if(r.state){st=r.state;if(st.item)st.item.whisper=r.whisper;chips(st);}
  const b=document.querySelector('.whisperb');if(b){b.textContent=r.tokens?`💡 Jane whisper (${r.tokens})`:'💡 Whisper used';b.disabled=true;}}
