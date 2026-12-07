@@ -40,7 +40,7 @@ function render(s){answerLock=false;const nextId=s?.item?.id;if(shownItemId!==un
  bossBar(p);
  if(p.intro){$('intro').hidden=false;$('intro').innerHTML=`<h3>${esc(p.intro.emoji||'✨')} ${gl(p.intro.title||'',new Set())}</h3><div>${gl(p.intro.story||'',new Set())}</div>`;}else $('intro').hidden=true;
  medalRow(s);
- $('steps').innerHTML=p.steps?.length?`<div class="steps"><b>🧭 Start like this:</b><ol>${p.steps.map(x=>`<li>${mathText(x)}</li>`.join('')}</ol></div>`:'';
+ $('steps').innerHTML=p.steps?.length?`<div class="steps"><b>🧭 Start like this:</b><ol>${p.steps.map(x=>`<li>${mathText(x)}</li>`).join('')}</ol></div>`:'';
  const canStuck=p.type!=='card'&&p.type!=='self';$('stuckf').hidden=!canStuck;
  const nWh=s.wallet?.hintTokens|0,hasWh=!!p.whisper;const whBtn=canStuck&&p.stage!=='bonus'&&(nWh||hasWh)?`<button type="button" class="whisperb" onclick="whisperTap()" ${hasWh?'disabled':''}>💡 ${hasWh?'Whisper used':`Jane whisper (${nWh})`}</button>`:'';
  $('srow').innerHTML=(canStuck&&p.type!=='input'?'<button type="button" class="stuckb" onclick="stuckTap()">I\'m stuck 🤔</button>':'')+(p.gate&&!p.gate.spot?'<button type="button" class="ghost provelink" onclick="openProve()">🎟️ Prove-It tickets</button>':'')+whBtn;showHelp(p.help);if(p.whisper)showWhisper(p.whisper);
