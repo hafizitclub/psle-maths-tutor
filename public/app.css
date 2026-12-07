@@ -411,3 +411,18 @@ body.theme-lava .q,body.theme-lava .small,body.theme-lava .ord .ot,body.theme-la
 /* PSLE fraction presentation: native MathML, inline baseline and full-size stacked fractions. */
 math.psle-fraction{font-size:1em;math-style:normal;white-space:nowrap;color:inherit;margin-inline:.05em}
 .mc button>span:has(math.psle-fraction){min-width:0;overflow-wrap:anywhere}
+
+/* Phase 4D: structured fraction entry. The whole number is centred on the fraction bar. */
+#f{align-items:center}
+#f [hidden]{display:none!important}
+.psle-answer-mode{display:flex;align-items:center;gap:.5rem;flex:1 0 100%;flex-wrap:wrap;font-size:.95rem}
+.psle-answer-mode select{font:inherit;color:var(--ink);background:var(--card-bg);border:2px solid #a1c4fd;border-radius:10px;padding:.45rem .65rem;max-width:100%}
+.psle-answer-fraction{display:flex;align-items:center;justify-content:center;gap:.65rem;flex:1 0 100%;max-width:100%;padding:.4rem 0}
+.psle-answer-fraction input{min-width:0;width:100%;box-sizing:border-box;flex:none;text-align:center;font-size:1.4rem;padding:.4rem .25rem;border-width:2px;border-radius:10px}
+.psle-whole,.psle-stack{position:relative;width:min(104px,40%);display:grid;gap:.25rem;grid-template-columns:minmax(0,1fr)}
+.psle-whole label{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.78rem}
+.psle-stack label{font-size:.78rem;text-align:center;line-height:1.2}
+.psle-stack .psle-numerator-label{align-self:end}
+.psle-fraction-line{height:2px;background:currentColor;width:100%;border-radius:1px}
+.psle-input-message{flex:1 0 100%;margin:0;font-size:.95rem;color:inherit;font-weight:700}
+@media(max-width:360px){.psle-answer-fraction{gap:.45rem}.psle-whole,.psle-stack{width:min(88px,40%)}.psle-whole label,.psle-stack label{font-size:.7rem}}

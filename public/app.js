@@ -28,6 +28,34 @@ function bossHTML(b,topicId){if(!b)return'';const BL=st?.wallet?.looks?.boss,BS=
  const msg=hp?`Hit it ${hp} more time${hp>1?'s':''} in a row!`:'Boss defeated! 💥';
  return`<div class="hp${BL?.frame?' bskin-'+esc(BL.frame):''}" aria-label="Boss: ${hp} of ${max} hearts left"><span class="boss">${BS[String(topicId||'').charCodeAt(4)%BS.length||0]}</span>${'❤️'.repeat(hp)}${'🖤'.repeat(max-hp)}<span class="small">${msg}</span></div>`;}
 function bossBar(p){$('bossbar').innerHTML=p?.boss?bossHTML(p.boss,p.topicId):'';}
+// Structured entry is presentation only. The existing send() path keeps itemId/revision locks.
+let answerMode='text';
+const answerFields=['a','answer-whole','answer-numerator','answer-denominator'];
+function answerMessage(message=''){const el=$('answer-input-message');el.textContent=message;el.hidden=!message;}
+function setAnswerMode(mode){
+ answerMode=['text','fraction','mixed'].includes(mode)?mode:'text';
+ $('answer-mode').value=answerMode;
+ $('a').hidden=answerMode!=='text';$('a').disabled=answerMode!=='text';
+ $('answer-fraction').hidden=answerMode==='text';
+ $('answer-whole-wrap').hidden=answerMode!=='mixed';
+ $('answer-whole').disabled=answerMode!=='mixed';
+ $('answer-numerator').disabled=$('answer-denominator').disabled=answerMode==='text';
+ answerMessage();
+}
+function resetAnswerFields(){for(const id of answerFields)$(id).value='';answerMessage();}
+function focusAnswer(select=false){
+ if($('f').style.display==='none')return;
+ const el=$(answerMode==='mixed'?'answer-whole':answerMode==='fraction'?'answer-numerator':'a');el.focus();if(select)el.select();
+}
+function configureAnswerInput(p){
+ resetAnswerFields();$('answer-mode-wrap').hidden=!p.answerInput;
+ setAnswerMode(p.answerInput?.preferred||'text');
+ $('a').placeholder=p.creative?(p.placeholder||'Your idea!'):'Your answer';
+ const id=p.id;setTimeout(()=>{if(st?.item?.id===id&&!answerLock)focusAnswer();},50);
+}
+$('answer-mode').onchange=()=>{setAnswerMode($('answer-mode').value);focusAnswer();};
+for(const id of answerFields)$(id).addEventListener('input',()=>answerMessage());
+
 let shownItemId;
 function clearJane(){const b=$('jane');if(!b)return;b.innerHTML='';b.classList.remove('pop');}
 function writeBody(extra={}){return {rev:st?.rev,itemId:st?.item?.id,...extra};}
@@ -48,13 +76,13 @@ function render(s){answerLock=false;const nextId=s?.item?.id;if(shownItemId!==un
  if(INTER[p.type]){$('f').style.display='none';INTER[p.type](p);}
  else if(p.type==='mc'||p.type==='self'){$('f').style.display='none';const ch=p.type==='self'?[['yes',p.choices[0]],['kinda',p.choices[1]],['no',p.choices[2]]]:p.choices.map(c=>[c,c]);
   $('mc').innerHTML=ch.map(([v,l])=>`<button data-v="${esc(v)}"><span>${mathText(l)}</span></button>`).join('');$('mc').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(p.blank&&$('blankslot')){$('blankslot').innerHTML=mathText(b.dataset.v);$('blankslot').classList.add('filled');setTimeout(()=>send(b.dataset.v),450);}else send(b.dataset.v);});}
- else{$('f').style.display='flex';$('a').value='';$('a').placeholder=p.creative?(p.placeholder||'Your idea!'):p.vis?.type==='pizza'||/fraction/i.test(p.topic.domain)?'Your answer (like 3/8)':'Your answer';setTimeout(()=>$('a').focus(),50);}
+ else{$('f').style.display='flex';configureAnswerInput(p);}
  if(p.timed){const end=Date.now()+p.timed*1000;$('timer').innerHTML='<div class="tbar"><i id="tb"></i></div><div class="small" id="tl"></div>';
   timerInt=setInterval(()=>{const left=Math.max(0,end-Date.now());$('tb').style.transform=`scaleX(${left/(p.timed*1000)})`;$('tl').textContent=left?`⚡ ${Math.ceil(left/1000)}s for a speed bonus!`:'Time\'s up for the bonus — but keep going, you can still get it!';if(!left)clearInterval(timerInt);},200);}}
 // After questDone the server holds the next item until celebrate (#106). Clear choice UI and
 // refuse further /api/answer calls so a late boss tap cannot land on free-play/review.
 let answerLock=false;
-function lockAnswers(){answerLock=true;$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML='';$('a').value='';$('pcard').classList.remove('busy');}
+function lockAnswers(){answerLock=true;$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML='';resetAnswerFields();$('pcard').classList.remove('busy');}
 async function postWrite(path,body){let r,n=0;for(;;){r=await api(path,body);if(!r?.stale||++n>=3)return r;await new Promise(ok=>setTimeout(ok,400));}}
 function syncCard(r){const id=r?.state?.item?.id;if(id&&id!==shownItemId){render(r.state);return 'rendered';}if(r?.state)st=r.state;return 'same';}
 async function send(v){if(answerLock||!v||$('pcard').classList.contains('busy'))return;$('pcard').classList.add('busy');let r;try{r=await postWrite('/api/answer',writeBody({answer:v}));}catch(e){$('pcard').classList.remove('busy');say('Oops, the internet hiccuped. Try again! 🔌');return;}$('pcard').classList.remove('busy');
@@ -75,7 +103,7 @@ async function send(v){if(answerLock||!v||$('pcard').classList.contains('busy'))
   if(r.medal){reveal(r.medal,r.inferred,go);return;}setTimeout(go,400);return;}
  if(r.askChoice){chips(r.state);return ask(r.jane);}
  if(r.reveal){say(r.jane);$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML=`<p style="font-size:1.3rem">✅ Answer: <b>${mathText(String(r.reveal).replace(/\|/g,' → '))}</b></p><button onclick="next()">Next ➡</button>`;window._next=r.state;window._mini=r.miniDone?r:null;chips(r.state);return;}
- if(r.retry){const how=syncCard(r);say(r.jane);if(how==='same'){if(st.item.type==='input')$('a').select();else if(INTER[st.item.type])setTimeout(()=>render(st),900);}return;}
+ if(r.retry){const how=syncCard(r);say(r.jane);if(how==='same'){if(st.item.type==='input')focusAnswer(true);else if(INTER[st.item.type])setTimeout(()=>render(st),900);}return;}
  if(r.state)render(r.state);say(r.jane);}
 function ask(prev){$('f').style.display='none';$('mc').innerHTML='';$('extra').innerHTML='<div class="choices">'+[['harder','🚀 Harder!'],['same','👍 Keep going'],['easier','🐢 Easier'],['different','🎨 New subject'],['fractions','🍕 Fractions']].map(([c,l])=>`<button onclick="choose('${c}')">${l}</button>`).join('')+'</div>';
  say(prev+` Hey ${LN}, what would you like to do next?`);}
@@ -86,7 +114,7 @@ async function stuckTap(){if($('pcard').classList.contains('busy'))return;$('pca
  if(!r||(r.error&&!r.mismatch&&!r.stale))return;if(r.stale){say(r.jane||'Hang on, that answer was a moment behind. Try it once more? 🔄');return;}if(r.mismatch){syncCard(r);say(r.jane||'This question already moved on! Here is the one on your screen. 🙌');return;}syncCard(r);say(r.jane);showHelp(r.stuck);}
 async function skipNow(){if($('pcard').classList.contains('busy'))return;$('pcard').classList.add('busy');let r;try{r=await postWrite('/api/skip',writeBody());}finally{$('pcard').classList.remove('busy');}
  if(!r||(r.error&&!r.mismatch&&!r.stale))return;if(r.stale){say(r.jane||'Hang on, that answer was a moment behind. Try it once more? 🔄');return;}if(r.mismatch){syncCard(r);say(r.jane||'This question already moved on! Here is the one on your screen. 🙌');return;}if(r.questDone){lockAnswers();chips(r.state);window._afterQuest=r.state;setTimeout(()=>questCelebrate(r.questDone,r.state),300);say(r.jane);return;}if(r.miniDone){chips(r.state);return miniEnd(r);}if(r.state)render(r.state);say(r.jane);}
-function tryAgain(){if(st?.item?.type==='input'){$('a').focus();$('a').select();}else $('mc').scrollIntoView({behavior:'smooth',block:'center'});}
+function tryAgain(){if(st?.item?.type==='input'){focusAnswer(true);}else $('mc').scrollIntoView({behavior:'smooth',block:'center'});}
 function showHelp(h){const el=$('help');if(!h){el.hidden=true;el.innerHTML='';return;}el.hidden=false;const li=a=>(a||[]).map(x=>`<li>${mathText(x)}</li>`).join('');
  el.innerHTML=h.step<2?`<div class="help"><div class="hl">💡 Hint</div><p>${gl(h.hint,new Set())}</p><div class="hb"><button type="button" class="ghost" onclick="tryAgain()">✏️ I'll try</button><button type="button" class="stuckb" onclick="stuckTap()">Still stuck 🤔</button></div></div>`
   :`<div class="help"><div class="hl">💡 Hint</div><p>${gl(h.hint,new Set())}</p>${h.example?`<div class="hl">👀 Watch me do one</div><div class="ex"><b>${mathText(h.example.title)}</b><ol>${li(h.example.steps)}</ol></div>`:''}${h.start?.length?`<div class="hl">🚀 Your turn! Start like this:</div><ol class="start">${li(h.start)}</ol>`:''}
@@ -94,7 +122,7 @@ function showHelp(h){const el=$('help');if(!h){el.hidden=true;el.innerHTML='';re
  if(window.FX)FX.enter(el);}
 $('stuckf').onclick=()=>stuckTap();
 async function next(){if(window._questDone){const q=window._questDone;window._questDone=null;const s=window._next;window._next=null;chips(s);return questCelebrate(q,s);}if(window._mini){const m=window._mini;window._mini=null;return miniEnd(m);}render(window._next||await api('/api/next',writeBody()));window._next=null;}
-$('f').onsubmit=e=>{e.preventDefault();send($('a').value.trim());};
+$('f').onsubmit=e=>{e.preventDefault();if(answerLock||$('pcard').classList.contains('busy'))return;const result=window.PSLEMath.serializeAnswer(answerMode,{text:$('a').value,whole:$('answer-whole').value,numerator:$('answer-numerator').value,denominator:$('answer-denominator').value});if(!result.ok){answerMessage(result.message);return;}answerMessage();send(result.value);};
 // ---------- world map ----------
 const ISL={Science:{x:290,y:540,r:250,e:'🔬',c:'#66bb6a'},Mathematics:{x:950,y:340,r:240,e:'🔢',c:'#42a5f5'},English:{x:1280,y:740,r:180,e:'📚',c:'#ab47bc'},History:{x:680,y:860,r:105,e:'🏛️',c:'#8d6e63'},
  'Personal & Social Development':{x:690,y:625,r:100,e:'💛',c:'#ec407a',s:'Heart Isle'},'Life Skills':{x:1370,y:300,r:70,e:'💰',c:'#ffa726'},Computing:{x:1000,y:690,r:70,e:'🤖',c:'#26c6da'},'Learning to Learn':{x:1000,y:900,r:70,e:'🧠',c:'#7e57c2'},
