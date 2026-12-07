@@ -21,7 +21,8 @@
     "export:local": "node export-progress.mjs --local",
     "publish:dry": "node publish-lessons.mjs packs/examples/example-quest.json --dry-run --offline",
     "backup": "node backup-progress.mjs",
-    "backup:local": "node backup-progress.mjs --local"
+    "backup:local": "node backup-progress.mjs --local",
+    "verify:psle": "node scripts/verify-psle.mjs"
   },
   "devDependencies": {
     "@floating-ui/dom": "1.8.0",

@@ -23,3 +23,15 @@ Run `node --test test/psle-numeric.test.mjs`, then `npm run build && npm test`. 
 Default builds now emit only Mathematics topics, same-subject prerequisite edges and compatible aliases/hidden records. Original source curriculum is untouched; original prerequisites between retained maths skills are retained and cross-subject edges are omitted, not inferred. The worker excludes whole mixed-subject packs (including cross-subject skill/teaching references) to preserve quest indexes and prevent incomplete quest awards. Old nonmath transient pointers are cleared, not mastery records. Default local learner data is isolated in gitignored `local-data-psle/`; CLI tools use the same directory. Use a fresh storage namespace for any future cloud deployment; do not reuse an original Jane account's data. Existing mixed-subject example packs are not runnable in this scope; authored PSLE quest content is Phase 5. The placement publisher accepts a maths diagnostic spanning at least three domains. The original free-play diagnostic budget is unchanged. The map shows only the active island, and the different-subject choice becomes a different maths topic.
 
 For targeted tests: `node --test test/psle-scope.test.mjs`. For original Jane regression checks, run `PSLE_ALL_SUBJECTS=1 npm run build && PSLE_ALL_SUBJECTS=1 npm test` (old tests assume all subjects); then rebuild the actual product with `npm run build`. Run end-to-end smoke tests in maths scope before merge. Keep a separate DATA_DIR for test learners. No MOE syllabus alignment is claimed: this is the existing Mathematics taxonomy only.
+
+## Phase 4G–4H: local verification and acceptance
+
+Use Node 22 or newer. From a fresh clone of this development branch, run:
+
+```sh
+npm ci
+npm run verify:psle
+npm start
+```
+
+The verifier builds the actual Mathematics taxonomy, runs the targeted tests and starts the real Node server using a temporary test learner directory. It checks static assets, the first fraction question, equivalent answer marking, bonus format nudges, map, parent data, and rejection of non-Mathematics exploration. Optional `npm run verify:psle -- --upstream` also runs the original all-subject regression suite and restores the maths build. It does not publish or deploy anything. Browser acceptance: visit http://localhost:8787, check fraction and mixed-number entry, zero denominator handling, hints, the Mathematics map, and http://localhost:8787/parent. The test code was added for local execution; complete Node server and browser checks were not run in the connector environment.
